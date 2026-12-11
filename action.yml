@@ -1,0 +1,109 @@
+name: "AgentShield MCP & CI Security Gate"
+description: "Sub-millisecond OWASP LLM Top 10, MCP Tool Poisoning, Secret/Entropy, Python AST & Supply-Chain Scanner with native SARIF 2.1.0 and Interactive HTML Audit Reports."
+author: "AgentShield Security Engineering"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  path:
+    description: "File or repository directory to scan."
+    required: false
+    default: "."
+  fail-on:
+    description: "Minimum severity threshold that fails the CI step (CRITICAL, HIGH, MEDIUM, LOW, NONE)."
+    required: false
+    default: "HIGH"
+  sarif-output:
+    description: "Output path for SARIF 2.1.0 JSON report (GitHub Code Scanning ready). Leave empty to skip."
+    required: false
+    default: "agentshield-results.sarif"
+  html-output:
+    description: "Output path for self-contained Interactive HTML Security Audit Report. Leave empty to skip."
+    required: false
+    default: "agentshield-report.html"
+  audit-mcp:
+    description: "Audit JSON files containing MCP `tools/list` manifests for tool poisoning (true/false)."
+    required: false
+    default: "true"
+
+outputs:
+  verdict:
+    description: "Scan verdict: PASS, WARN, or BLOCK."
+    value: ${{ steps.scan.outputs.verdict }}
+  risk-score:
+    description: "Aggregate risk score from 0 to 100."
+    value: ${{ steps.scan.outputs.risk_score }}
+  findings-count:
+    description: "Total deduplicated security findings."
+    value: ${{ steps.scan.outputs.findings_count }}
+  sarif-path:
+    description: "Path to generated SARIF 2.1.0 report if enabled."
+    value: ${{ steps.scan.outputs.sarif_path }}
+  html-path:
+    description: "Path to generated Interactive HTML report if enabled."
+    value: ${{ steps.scan.outputs.html_path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run AgentShield Security Scan
+      id: scan
+      shell: bash
+      env:
+        PYTHONPATH: "${{ github.action_path }}"
+        INPUT_PATH: "${{ inputs.path }}"
+        INPUT_FAIL_ON: "${{ inputs.fail-on }}"
+        INPUT_SARIF_OUTPUT: "${{ inputs.sarif-output }}"
+        INPUT_HTML_OUTPUT: "${{ inputs.html-output }}"
+        INPUT_AUDIT_MCP: "${{ inputs.audit-mcp }}"
+      run: |
+        set +e
+        PY_BIN="python3"
+        if ! command -v "$PY_BIN" >/dev/null 2>&1; then
+          PY_BIN="python"
+        fi
+
+        ARGS=(-m agentshield.cli scan-path "$INPUT_PATH" --fail-on "$INPUT_FAIL_ON" --json)
+        if [ -n "$INPUT_SARIF_OUTPUT" ]; then
+          ARGS+=(--sarif "$INPUT_SARIF_OUTPUT")
+        fi
+        if [ -n "$INPUT_HTML_OUTPUT" ]; then
+          ARGS+=(--html "$INPUT_HTML_OUTPUT")
+        fi
+        if [ "$INPUT_AUDIT_MCP" = "false" ] || [ "$INPUT_AUDIT_MCP" = "False" ]; then
+          ARGS+=(--no-audit-mcp)
+        fi
+
+        JSON_OUT="$(mktemp)"
+        "$PY_BIN" "${ARGS[@]}" > "$JSON_OUT"
+        SCAN_EXIT=$?
+
+        "$PY_BIN" - "$JSON_OUT" "$GITHUB_OUTPUT" "${GITHUB_STEP_SUMMARY:-}" "$INPUT_SARIF_OUTPUT" "$INPUT_HTML_OUTPUT" <<'PYEOF'
+        import json, sys
+        json_path, gh_out, gh_sum, sarif_out, html_out = sys.argv[1:6]
+        with open(json_path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        verdict = data.get("verdict", "UNKNOWN")
+        risk = data.get("risk_score", 0)
+        summary = data.get("summary", {})
+        total = summary.get("total_findings", 0)
+        sev = summary.get("by_severity", {})
+        dur = data.get("duration_ms", 0.0)
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as out:
+                out.write(f"verdict={verdict}\n")
+                out.write(f"risk_score={risk}\n")
+                out.write(f"findings_count={total}\n")
+                out.write(f"sarif_path={sarif_out}\n")
+                out.write(f"html_path={html_out}\n")
+        if gh_sum:
+            with open(gh_sum, "a", encoding="utf-8") as sm:
+                sm.write(f"## AgentShield Security Gate: `{verdict}`\n\n")
+                sm.write(f"- **Risk Score:** `{risk}/100` | **Findings:** `{total}` | **Latency:** `{dur:.2f} ms`\n")
+                sm.write(f"- **Breakdown:** CRITICAL `{sev.get('CRITICAL', 0)}` | HIGH `{sev.get('HIGH', 0)}` | MEDIUM `{sev.get('MEDIUM', 0)}` | LOW `{sev.get('LOW', 0)}`\n")
+        print(f"AgentShield Verdict={verdict} Risk={risk}/100 Findings={total} Latency={dur:.2f}ms")
+        PYEOF
+
+        rm -f "$JSON_OUT"
+        exit "$SCAN_EXIT"
