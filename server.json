@@ -1,0 +1,37 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.233333hi/agentshield-mcp",
+  "title": "AgentShield MCP",
+  "description": "Sub-millisecond 6-tool MCP firewall & human vs rogue-agent operator attribution engine.",
+  "version": "1.1.0",
+  "websiteUrl": "https://caliperdev.site/playgrounds/agentshield_live_sandbox.html",
+  "repository": {
+    "url": "https://github.com/233333hi/agentshield-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "agentshield-mcp",
+      "version": "1.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "license": "MIT",
+      "homepage": "https://caliperdev.site/",
+      "glamaUrl": "https://glama.ai/mcp/servers/233333hi/agentshield-mcp",
+      "tools": [
+        "scan_prompt",
+        "audit_mcp_tools",
+        "scan_secrets",
+        "audit_path",
+        "check_supply_chain",
+        "attribute_operator_session"
+      ]
+    }
+  }
+}
