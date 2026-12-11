@@ -17,8 +17,13 @@ crypto = ["cryptography>=42.0"]
 rich = ["rich>=13.0"]
 dev = ["pytest>=8.0", "jsonschema>=4.20", "pyyaml>=6.0"]
 
+[project.urls]
+Homepage = "https://caliperdev.site/playgrounds/agentshield_live_sandbox.html"
+Repository = "https://github.com/233333hi/agentshield-mcp"
+
 [project.scripts]
 agentshield = "agentshield.cli:main"
+agentshield-mcp = "agentshield.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
