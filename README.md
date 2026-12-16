@@ -1,5 +1,7 @@
 # AgentShield MCP v1.1.0: Sub-Millisecond Pre-Execution Firewall & Operator Attribution Engine
 
+[![TensorBlock MCP Index](https://img.shields.io/badge/TensorBlock-MCP%20Index-blue)](https://github.com/TensorBlock/awesome-mcp-servers/pull/9281)
+
 [![agentshield-mcp MCP server](https://glama.ai/mcp/servers/233333hi/agentshield-mcp/badge)](https://glama.ai/mcp/servers/233333hi/agentshield-mcp)
 
 ![AgentShield Banner](docs/assets/agentshield-github-og-1280x640.png)
